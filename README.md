@@ -4,21 +4,27 @@
 
 ## 一句话使用
 
-对 AI 说：
+最短指令：
 
-**“读取我的 Method 仓库，按 `LEARNING_METHOD.md` 学习【主题】，按 `WORD_STANDARD.md` 交付 Word，并把任务记录与成果回存仓库。”**
+**“按 Method 学习：【主题】。”**
+
+AI必须自动完成：读取方法论 → 建立任务 → 研究核验 → 生成 Word → 上传 Word 到 Git → 复查 Git 中 Word 实体存在 → 返回成果入口。
+
+也可使用完整指令：
+
+**“读取我的 Method 仓库，按 `LEARNING_METHOD.md` 学习【主题】，按 `WORD_STANDARD.md` 交付 Word，并把任务记录与 Word 实体成果回存仓库。”**
 
 例如：
 
-**“读取 Method，系统学习‘污染源核算’，完成标准学习闭环，交付 Word。”**
+**“按 Method 学习：污染源核算。”**
 
 ## 仓库结构
 
 - `LEARNING_METHOD.md`：核心学习方法论，决定“怎么学”。
 - `WORD_STANDARD.md`：最终 Word 学习成果标准，决定“怎么交付”。
-- `AGENTS.md`：给 AI/Agent 的仓库级执行入口。
+- `AGENTS.md`：给 AI/Agent 的仓库级执行入口和完成门槛。
 - `topics/`：每个学习主题的任务记录。
-- `outputs/`：最终成果索引；正式 Word 成果按主题归档。
+- `outputs/`：最终成果库；**正式 .docx 文件必须实际保存在这里**。
 - `templates/TOPIC_TASK_TEMPLATE.md`：新主题任务模板。
 
 ## 核心原则
@@ -31,7 +37,11 @@
 6. 最终成果既要支持“5分钟快速了解”，也要支持后续系统学习。
 7. 学习成果默认使用中文，专业术语首次出现时可保留英文原词。
 8. 规则更新与学习成果都通过 Git 留下历史记录。
+9. **Word 实体成果入库是强制步骤，不是可选步骤。生成 Word 但未上传 Git，任务不得宣布完成。**
+10. **AI必须在交付前复查 GitHub 目录，确认 Word 文件真实存在。**
 
 ## 当前版本
 
-Method V1.0（2026-09-20）
+Method V1.1（2026-09-20）
+
+V1.1 修正：增加“Word 实体成果必须上传 Git 并复查”的硬性验收门槛，防止只有成果索引、没有实际 Word 文件。
