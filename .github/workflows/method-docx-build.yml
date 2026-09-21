@@ -1,0 +1,50 @@
+name: Build Method DOCX from Markdown
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "outputs/**/*.md"
+      - "tools/md_to_docx.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: method-docx-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "python-docx>=1.1,<2"
+      - name: Build DOCX files
+        shell: bash
+        run: |
+          find outputs -type f -name '*.md' -print0 | while IFS= read -r -d '' f; do
+            python tools/md_to_docx.py "$f"
+          done
+      - name: Validate and commit
+        shell: bash
+        run: |
+          test -n "$(find outputs -type f -name '*.docx' -print -quit)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main
+          git add outputs
+          if git diff --cached --quiet; then
+            echo "No DOCX changes."
+          else
+            git commit -m "Method: auto-build DOCX from Markdown"
+            git push origin HEAD:main
+          fi
