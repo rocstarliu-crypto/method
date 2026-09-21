@@ -8,7 +8,7 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
 def clean(s):
-    s = re.sub(r"**(.*?)**", r"\1", s)
+    s = s.replace("**", "")
     s = re.sub(r"`([^`]*)`", r"\1", s)
     return s.strip()
 
