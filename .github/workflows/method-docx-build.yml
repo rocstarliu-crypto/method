@@ -6,18 +6,23 @@ on:
     paths:
       - "outputs/**/*.md"
       - "tools/md_to_docx.py"
+      - ".github/workflows/method-docx-build.yml"
   workflow_dispatch:
+  schedule:
+    # 补偿机制：即使某些 API/GitHub App 提交没有触发 push workflow，
+    # 也会定时扫描 outputs，自动补齐缺失/过期的 DOCX。
+    - cron: "17 * * * *"
 
 permissions:
   contents: write
 
 concurrency:
   group: method-docx-build
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
-    if: github.actor != 'github-actions[bot]'
+    if: github.actor != 'github-actions[bot]' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,13 +36,27 @@ jobs:
       - name: Build DOCX files
         shell: bash
         run: |
+          set -euo pipefail
           find outputs -type f -name '*.md' -print0 | while IFS= read -r -d '' f; do
             python tools/md_to_docx.py "$f"
           done
-      - name: Validate and commit
+      - name: Validate exact MD-DOCX pairs
         shell: bash
         run: |
-          test -n "$(find outputs -type f -name '*.docx' -print -quit)"
+          set -euo pipefail
+          missing=0
+          while IFS= read -r -d '' md; do
+            docx="${md%.md}.docx"
+            if [ ! -s "$docx" ]; then
+              echo "::error file=$md::Missing paired DOCX: $docx"
+              missing=1
+            fi
+          done < <(find outputs -type f -name '*.md' -print0)
+          test "$missing" -eq 0
+      - name: Commit generated DOCX files
+        shell: bash
+        run: |
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git pull --rebase origin main
