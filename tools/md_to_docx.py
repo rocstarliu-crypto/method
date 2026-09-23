@@ -46,16 +46,6 @@ def add_image(doc, src, line):
     shape._inline.docPr.set("descr", alt)
     return True
 
-def count_h1_outside_code(lines):
-    in_code = False
-    count = 0
-    for line in lines:
-        if line.startswith("```"):
-            in_code = not in_code
-        elif not in_code and line.startswith("# "):
-            count += 1
-    return count
-
 def build(src: Path, out: Path):
     lines = src.read_text(encoding="utf-8").splitlines()
     doc = Document()
@@ -102,11 +92,17 @@ def build(src: Path, out: Path):
     upd=OxmlElement("w:updateFields"); upd.set(qn("w:val"),"true"); doc.settings._element.append(upd)
     doc.add_page_break()
 
-    # Older reports use multiple H1 headings; new reports use one H1 title and H2 chapters.
-    chapter_level = 1 if count_h1_outside_code(lines) > 1 else 2
     i=0; first_h1=True; in_code=False; code=[]
     while i < len(lines):
         line=lines[i].rstrip()
+        if line.startswith("# "):
+            if first_h1: first_h1=False
+            else: doc.add_heading(clean(line[2:]),1)
+            i+=1; continue
+        if line.startswith("## "):
+            doc.add_heading(clean(line[3:]),2); i+=1; continue
+        if line.startswith("### "):
+            doc.add_heading(clean(line[4:]),3); i+=1; continue
         if line.startswith("```"):
             if in_code:
                 p=doc.add_paragraph(); rr=p.add_run("\n".join(code)); rr.font.name="Consolas"; rr.font.size=Pt(9); cjk(rr)
@@ -115,22 +111,7 @@ def build(src: Path, out: Path):
             i+=1; continue
         if in_code:
             code.append(line); i+=1; continue
-        if line.startswith("# "):
-            if first_h1: first_h1=False
-            else: doc.add_heading(clean(line[2:]),1)
-            i+=1; continue
-        if line.startswith("## "):
-            doc.add_heading(clean(line[3:]),1 if chapter_level == 2 else 2); i+=1; continue
-        if line.startswith("### "):
-            doc.add_heading(clean(line[4:]),2 if chapter_level == 2 else 3); i+=1; continue
-        if line.startswith("#### "):
-            doc.add_heading(clean(line[5:]),3); i+=1; continue
         if not line.strip():
-            i+=1; continue
-        if line.strip() == "---":
-            following = next((other.strip() for other in lines[i+1:] if other.strip()), "")
-            if re.match(r"^#{1,4}\s*(?:\d+[.、]?\s*)?(?:自测)?答案与解析", following):
-                doc.add_page_break()
             i+=1; continue
         if add_image(doc, src, line):
             i+=1; continue
@@ -159,12 +140,7 @@ def build(src: Path, out: Path):
             p=doc.add_paragraph(style="List Bullet"); rr=p.add_run(clean(re.sub(r"^\s*[-*]\s+","",line))); cjk(rr)
             i+=1; continue
         if re.match(r"^\s*\d+[.)]\s+", line):
-            # Keep the written number: Word's List Number style otherwise continues
-            # numbering from the questions into the separated answer section.
-            p=doc.add_paragraph()
-            p.paragraph_format.left_indent=Cm(0.65)
-            p.paragraph_format.first_line_indent=Cm(-0.65)
-            rr=p.add_run(clean(line.strip())); cjk(rr)
+            p=doc.add_paragraph(style="List Number"); rr=p.add_run(clean(re.sub(r"^\s*\d+[.)]\s+","",line))); cjk(rr)
             i+=1; continue
         p=doc.add_paragraph(); rr=p.add_run(clean(line)); cjk(rr); i+=1
 
