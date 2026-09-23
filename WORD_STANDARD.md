@@ -1,4 +1,4 @@
-# Method 学习成果 Word + Markdown 双交付标准 V1.3
+# Method 学习成果 Word + Markdown 双交付标准 V2.0
 
 ## 1. 交付目标
 
