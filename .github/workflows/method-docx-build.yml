@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "outputs/**/*.md"
+      - "outputs/**/assets/**"
       - "tools/md_to_docx.py"
       - ".github/workflows/method-docx-build.yml"
   workflow_dispatch:
@@ -37,7 +38,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          find outputs -type f -name '*.md' -print0 | while IFS= read -r -d '' f; do
+          find outputs -mindepth 2 -maxdepth 2 -type f -name '*.md' ! -name 'README.md' -print0 | while IFS= read -r -d '' f; do
             python tools/md_to_docx.py "$f"
           done
       - name: Validate exact MD-DOCX pairs
@@ -51,7 +52,7 @@ jobs:
               echo "::error file=$md::Missing paired DOCX: $docx"
               missing=1
             fi
-          done < <(find outputs -type f -name '*.md' -print0)
+          done < <(find outputs -mindepth 2 -maxdepth 2 -type f -name '*.md' ! -name 'README.md' -print0)
           test "$missing" -eq 0
       - name: Commit generated DOCX files
         shell: bash
