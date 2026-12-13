@@ -1,8 +1,8 @@
 # 环评常用 Excel 公式
 
 ## V1.0
-- 成果：`环评工程师常用Excel公式学习手册_V1.0.docx`
+- 成果：[Markdown 阅读版](./%E7%8E%AF%E8%AF%84%E5%B7%A5%E7%A8%8B%E5%B8%88%E5%B8%B8%E7%94%A8Excel%E5%85%AC%E5%BC%8F%E5%AD%A6%E4%B9%A0%E6%89%8B%E5%86%8C_V1.0.md)｜[Word 正式版](./%E7%8E%AF%E8%AF%84%E5%B7%A5%E7%A8%8B%E5%B8%88%E5%B8%B8%E7%94%A8Excel%E5%85%AC%E5%BC%8F%E5%AD%A6%E4%B9%A0%E6%89%8B%E5%86%8C_V1.0.docx)
 - 日期：2026-09-20
 - 方法：按 Method V1.0 学习闭环执行
 - 内容：IF/IFS/IFERROR、SUMIF/SUMIFS、COUNTIF/COUNTIFS、XLOOKUP/VLOOKUP、FILTER、UNIQUE、SORT、LEFT/RIGHT/MID、TEXTBEFORE/TEXTAFTER、TRIM/SUBSTITUTE、AND/OR、ROUND/ABS、SUMPRODUCT、LET，以及环评综合案例和自测题。
-- 说明：本次 Word 二进制成果通过对话文件交付；本目录用于 Git 成果索引与版本追踪。
+- 说明：两份文件在本目录同名归档；Markdown 供手机阅读，Word 供正式阅读或打印。
