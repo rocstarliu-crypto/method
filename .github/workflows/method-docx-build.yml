@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "outputs/**/*.md"
+      - "outputs/**/assets/**"
   workflow_dispatch:
     inputs:
       report:
@@ -27,24 +28,29 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install "python-docx>=1.1,<2"
-      - name: Generate and validate changed reports
+      - name: Generate, validate and publish changed Word files
         env:
           BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
           REPORT: ${{ inputs.report }}
-        run: |
-          python tools/build_changed_reports.py --before "$BEFORE" --after "$AFTER" --report "$REPORT" --manifest "$RUNNER_TEMP/method-files"
-      - name: Commit and push checked Word files
         shell: bash
         run: |
           set -euo pipefail
-          if [[ ! -s "$RUNNER_TEMP/method-files" ]]; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git --literal-pathspecs add --pathspec-from-file="$RUNNER_TEMP/method-files" --pathspec-file-nul
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Method: build changed DOCX"
-          if ! git push origin "HEAD:$GITHUB_REF"; then
-            echo "::error::Unable to publish. If the branch changed, rerun the latest report via workflow_dispatch. No force push was attempted."
-            exit 1
-          fi
+          for attempt in 1 2 3; do
+            git fetch origin "$GITHUB_REF"
+            git reset --hard FETCH_HEAD
+            latest=$(git rev-parse HEAD)
+            manifest="$RUNNER_TEMP/method-files"
+            rm -f "$manifest"
+            result=0
+            python tools/build_changed_reports.py --before "$BEFORE" --after "$latest" --report "$REPORT" --manifest "$manifest" || result=$?
+            if [[ ! -s "$manifest" ]]; then exit "$result"; fi
+            git --literal-pathspecs add --pathspec-from-file="$manifest" --pathspec-file-nul
+            if git diff --cached --quiet; then exit "$result"; fi
+            git commit -m "Method: sync Word from Markdown"
+            if git push origin "HEAD:$GITHUB_REF"; then exit "$result"; fi
+            echo "::warning::Publish rejected; retrying on the latest branch version ($attempt/3)."
+          done
+          echo "::error::Word not published after 3 attempts. No force push; re-run the job to retry."
+          exit 1
