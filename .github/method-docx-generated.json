@@ -1,7 +1,27 @@
 {
+  "outputs/sync-test/trigger.docx": {
+    "sha256": "a6946f7655ac564dab36b7909c4824b3398f3466ebe49ca0e92126b82d422832",
+    "source_commit": "d48e69ebd06f38cf5d6e915b918dd54e0a2c75b0"
+  },
+  "outputs/地下水环境影响评价专题（从评价范围、现状监测、预测、跟踪等全链条）/Method_学习成果_地下水环境影响评价专题_全链条_V1.0.docx": {
+    "sha256": "c8a5b7486d2accfdb45c0a2f878084ac798b640a8d3bbe50b195924571296e6c",
+    "source_commit": "d48e69ebd06f38cf5d6e915b918dd54e0a2c75b0"
+  },
   "outputs/建设项目环境风险评价（事故情形筛选与预测全链条）/Method_学习成果_建设项目环境风险评价_事故情形筛选与预测_V1.0.docx": "1c6904d82f9202cbd76c4a7a7b9a93f676ef3a1f241dee97e04261516cbab8de",
+  "outputs/环评中地下水的现状监测与评价以及地下水跟踪监测井/Method_学习成果_环评中地下水的现状监测与评价以及地下水跟踪监测井_V1.0.docx": {
+    "sha256": "96bb96ab431262e9b58c0b3203222e3be877efaa91a601ff0958c3e7e3d1e296",
+    "source_commit": "d48e69ebd06f38cf5d6e915b918dd54e0a2c75b0"
+  },
   "outputs/环评土壤预测/环评土壤预测学习报告_V1.1.docx": {
-    "sha256": "2deb5dbbdd0129580dc9259231fff719acd4ffaf929e3077d848b6c70fd38b0c",
-    "source_commit": "40fb40cc2bf6bcca9f8916733bf2769e67bae8fc"
+    "sha256": "26d8111bf944c717b691c0224cb7b56e2612f030d484b3fcf8f1688570eac640",
+    "source_commit": "d48e69ebd06f38cf5d6e915b918dd54e0a2c75b0"
+  },
+  "outputs/环评常用Excel公式/环评工程师常用Excel公式学习手册_V1.0.docx": {
+    "sha256": "7a2e37ffeba7307ef25eb98bca2923d5e7f996bb2b75b22821b7a20531a48416",
+    "source_commit": "d48e69ebd06f38cf5d6e915b918dd54e0a2c75b0"
+  },
+  "outputs/环评报告书中地下水地质条件/Method_学习成果_环评报告书中地下水地质条件_V1.0.docx": {
+    "sha256": "ea93af7d2beb320d7c0a76805f6920b90edd51a0686172918be685806c3aa893",
+    "source_commit": "d48e69ebd06f38cf5d6e915b918dd54e0a2c75b0"
   }
 }
