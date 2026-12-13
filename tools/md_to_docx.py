@@ -6,6 +6,7 @@ from docx.shared import Pt, Cm
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.image.image import Image
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
@@ -21,6 +22,30 @@ def cjk(obj, font="Microsoft YaHei"):
         rFonts = OxmlElement("w:rFonts")
         rPr.append(rFonts)
     rFonts.set(qn("w:eastAsia"), font)
+
+def add_inline(paragraph, text, bold=False):
+    pattern = re.compile(r"\[([^\]]+)\]\((https?://[^\s)]+)\)|(?<![\w/])(https?://[^\s<>]+)")
+    pos = 0
+    for m in pattern.finditer(text):
+        if m.start() > pos:
+            r = paragraph.add_run(text[pos:m.start()]); r.bold = bold or None; cjk(r)
+        link = m[2] or m[3].rstrip(".,;:!?，。；：！？、）)】]")
+        label = m[1] or link
+        tail = "" if m[2] else m[3][len(link):]
+        h = OxmlElement("w:hyperlink")
+        h.set(qn("r:id"), paragraph.part.relate_to(link, RT.HYPERLINK, is_external=True))
+        r = OxmlElement("w:r")
+        props = OxmlElement("w:rPr")
+        color = OxmlElement("w:color"); color.set(qn("w:val"), "0563C1"); props.append(color)
+        underline = OxmlElement("w:u"); underline.set(qn("w:val"), "single"); props.append(underline)
+        r.append(props)
+        t = OxmlElement("w:t"); t.text = label; r.append(t)
+        h.append(r); paragraph._p.append(h)
+        if tail:
+            r = paragraph.add_run(tail); r.bold = bold or None; cjk(r)
+        pos = m.end()
+    if pos < len(text):
+        r = paragraph.add_run(text[pos:]); r.bold = bold or None; cjk(r)
 
 def add_image(doc, src, line):
     match = re.fullmatch(r"!\[([^\]]*)\]\(([^)]+)\)", line.strip())
@@ -61,8 +86,11 @@ def build(src: Path, out: Path):
     doc.styles["Normal"].paragraph_format.space_after=Pt(5)
 
     title="Method 学习报告"
+    title_fenced=False
     for line in lines:
-        if line.startswith("# "):
+        if line.strip().startswith("```"):
+            title_fenced=not title_fenced
+        elif not title_fenced and line.startswith("# "):
             title=clean(line[2:]); break
 
     p=doc.add_paragraph(style="Title")
@@ -95,6 +123,14 @@ def build(src: Path, out: Path):
     i=0; first_h1=True; in_code=False; code=[]
     while i < len(lines):
         line=lines[i].rstrip()
+        if line.strip().startswith("```"):
+            if in_code:
+                p=doc.add_paragraph(); rr=p.add_run("\n".join(code)); rr.font.name="Consolas"; rr.font.size=Pt(9); cjk(rr)
+                code=[]; in_code=False
+            else: in_code=True
+            i+=1; continue
+        if in_code:
+            code.append(line); i+=1; continue
         if line.startswith("# "):
             if first_h1: first_h1=False
             else: doc.add_heading(clean(line[2:]),1)
@@ -103,14 +139,6 @@ def build(src: Path, out: Path):
             doc.add_heading(clean(line[3:]),2); i+=1; continue
         if line.startswith("### "):
             doc.add_heading(clean(line[4:]),3); i+=1; continue
-        if line.startswith("```"):
-            if in_code:
-                p=doc.add_paragraph(); rr=p.add_run("\n".join(code)); rr.font.name="Consolas"; rr.font.size=Pt(9); cjk(rr)
-                code=[]; in_code=False
-            else: in_code=True
-            i+=1; continue
-        if in_code:
-            code.append(line); i+=1; continue
         if not line.strip():
             i+=1; continue
         if add_image(doc, src, line):
@@ -130,19 +158,22 @@ def build(src: Path, out: Path):
             for row in parsed[1:]:
                 cells=t.add_row().cells
                 for ci in range(cols):
-                    cells[ci].text=row[ci] if ci<len(row) else ""
+                    add_inline(cells[ci].paragraphs[0], row[ci] if ci<len(row) else "")
                     for rr in cells[ci].paragraphs[0].runs: rr.font.size=Pt(8.8); cjk(rr)
             continue
         if line.lstrip().startswith(">"):
             p=doc.add_paragraph(); rr=p.add_run(clean(line.lstrip()[1:].strip())); rr.bold=True; cjk(rr)
             i+=1; continue
         if re.match(r"^\s*[-*]\s+", line):
-            p=doc.add_paragraph(style="List Bullet"); rr=p.add_run(clean(re.sub(r"^\s*[-*]\s+","",line))); cjk(rr)
+            p=doc.add_paragraph(style="List Bullet"); add_inline(p, clean(re.sub(r"^\s*[-*]\s+","",line)))
             i+=1; continue
         if re.match(r"^\s*\d+[.)]\s+", line):
-            p=doc.add_paragraph(style="List Number"); rr=p.add_run(clean(re.sub(r"^\s*\d+[.)]\s+","",line))); cjk(rr)
+            p=doc.add_paragraph(style="List Number"); add_inline(p, clean(re.sub(r"^\s*\d+[.)]\s+","",line)))
             i+=1; continue
-        p=doc.add_paragraph(); rr=p.add_run(clean(line)); cjk(rr); i+=1
+        p=doc.add_paragraph(); add_inline(p, clean(line)); i+=1
+
+    if in_code:
+        raise ValueError(f"未闭合的代码块：{src}")
 
     doc.core_properties.title=title
     doc.core_properties.author="Method"
