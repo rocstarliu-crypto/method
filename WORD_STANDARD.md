@@ -1,4 +1,4 @@
-# Method 学习成果 Word + Markdown 双交付标准 V1.2
+# Method 学习成果 Word + Markdown 双交付标准 V1.3
 
 ## 1. 交付目标
 
@@ -118,7 +118,14 @@
 - 参考资料、链接、核验日期必须保留；
 - 文件名建议与 Word 同名，仅扩展名不同，例如：`主题学习报告.docx` + `主题学习报告.md`。
 
-## 7. Git 成果验收
+## 7. 日常同步：只改 MD，下载 Word
+
+- 在 GitHub 的 `main → outputs/<主题>/` 新增或修改正文 MD 并提交，Actions 调用 Python 同步同目录、同名 DOCX。Word 是下载件，不用手工改；不以 Word 是否预先登记作为同步门槛。
+- 能确认上一版 MD 与 Word 配对，且改动能唯一定位为普通正文段时，Python 只改原 Word 的那段文字，保留版式；其余情况按当前 MD 和 Method 版式重新生成同名 Word。Word 旧版可从 Git 历史取回。
+- 仅改 README 或删除 MD，不生成、不删其他 Word。单份失败保留上一版 Word，并在 Actions 标出失败路径；已经通过的其他同名 Word仍可发布。
+- 旧提交上的失败可通过 Actions 手动指定现有 MD 路径补同步，不需要改名、升版或再次改正文。
+
+## 8. Git 成果验收
 
 正式交付前必须逐项检查：
 - [ ] Word 已生成并完成质量检查；
