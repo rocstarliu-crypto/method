@@ -2,18 +2,18 @@ name: Build Method DOCX from Markdown
 
 on:
   push:
-    branches: [main]
+    branches: [main, verify/method-docx-20261214]
     paths:
       - "outputs/**/*.md"
-      - "tools/md_to_docx.py"
   workflow_dispatch:
+    inputs:
+      report:
+        description: "要生成 Word 的 outputs/ 下正文 .md 路径"
+        required: true
+        type: string
 
 permissions:
   contents: write
-
-concurrency:
-  group: method-docx-build
-  cancel-in-progress: true
 
 jobs:
   build:
@@ -22,29 +22,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install "python-docx>=1.1,<2"
-      - name: Build DOCX files
+      - name: Generate and validate changed reports
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          REPORT: ${{ inputs.report }}
+        run: |
+          python tools/build_changed_reports.py --before "$BEFORE" --after "$AFTER" --report "$REPORT" --manifest "$RUNNER_TEMP/method-files"
+      - name: Commit and push checked Word files
         shell: bash
         run: |
-          find outputs -type f -name '*.md' -print0 | while IFS= read -r -d '' f; do
-            python tools/md_to_docx.py "$f"
-          done
-      - name: Validate and commit
-        shell: bash
-        run: |
-          test -n "$(find outputs -type f -name '*.docx' -print -quit)"
+          set -euo pipefail
+          if [[ ! -s "$RUNNER_TEMP/method-files" ]]; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git pull --rebase origin main
-          git add outputs
-          if git diff --cached --quiet; then
-            echo "No DOCX changes."
-          else
-            git commit -m "Method: auto-build DOCX from Markdown"
-            git push origin HEAD:main
+          git --literal-pathspecs add --pathspec-from-file="$RUNNER_TEMP/method-files" --pathspec-file-nul
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Method: build changed DOCX"
+          if ! git push origin "HEAD:$GITHUB_REF"; then
+            echo "::error::Unable to publish. If the branch changed, rerun the latest report via workflow_dispatch. No force push was attempted."
+            exit 1
           fi
