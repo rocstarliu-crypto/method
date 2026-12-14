@@ -6,6 +6,10 @@ on:
     paths:
       - "outputs/**/*.md"
       - "outputs/**/assets/**"
+      - ".github/workflows/method-docx-build.yml"
+      - "tools/md_to_docx.py"
+      - "tools/build_changed_reports.py"
+      - "tools/test_method_images.py"
   workflow_dispatch:
     inputs:
       report:
@@ -27,7 +31,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install "python-docx>=1.1,<2"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libcairo2 fonts-noto-cjk
+      - run: pip install "python-docx>=1.1,<2" "Pillow>=11,<13" "CairoSVG>=2.7,<3"
+      - name: Verify image conversion
+        run: python tools/test_method_images.py
       - name: Generate, validate and publish changed Word files
         env:
           BEFORE: ${{ github.event.before }}

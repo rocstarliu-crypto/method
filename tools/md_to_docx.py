@@ -1,6 +1,9 @@
 from pathlib import Path
+from io import BytesIO
+from urllib.parse import unquote, urlsplit
 import re
 import sys
+from PIL import Image as PillowImage, ImageOps
 from docx import Document
 from docx.shared import Pt, Cm
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -47,27 +50,72 @@ def add_inline(paragraph, text, bold=False):
     if pos < len(text):
         r = paragraph.add_run(text[pos:]); r.bold = bold or None; cjk(r)
 
-def add_image(doc, src, line):
-    match = re.fullmatch(r"!\[([^\]]*)\]\(([^)]+)\)", line.strip())
+RASTER_FORMATS = {"PNG", "JPEG", "GIF", "BMP", "TIFF", "WEBP"}
+
+def image_reference(line):
+    match = re.fullmatch(r"!\[([^\]]*)\]\((.+)\)", line.strip())
     if not match:
+        return None
+    alt, reference = match.groups()
+    reference = reference.strip()
+    if reference.startswith("<") and reference.endswith(">"):
+        reference = reference[1:-1]
+    return alt, reference
+
+def image_bytes(path):
+    if path.stat().st_size > 30 * 1024 * 1024:
+        raise ValueError("图片超过 30 MiB")
+    if path.suffix.lower() == ".svg":
+        from cairosvg.surface import PNGSurface
+        def deny_external(url, resource_type):
+            raise ValueError("SVG 不允许读取外部图片、字体或样式")
+        raw = PNGSurface.convert(bytestring=path.read_bytes(), unsafe=False,
+                                 url_fetcher=deny_external, output_width=1600, output_height=1600)
+        return BytesIO(raw)
+
+    with PillowImage.open(path) as raster:
+        if raster.format not in RASTER_FORMATS:
+            raise ValueError(f"不支持的图片格式：{raster.format}")
+        if raster.width * raster.height > 40_000_000:
+            raise ValueError("图片超过 4000 万像素")
+        raster.load()
+        if raster.format in {"PNG", "JPEG"} and raster.getexif().get(274, 1) == 1:
+            return BytesIO(path.read_bytes())
+        # Use the first frame/page of animated or multipage files.
+        raster = ImageOps.exif_transpose(raster)
+        stream = BytesIO()
+        raster.convert("RGBA").save(stream, format="PNG")
+        stream.seek(0)
+        return stream
+
+def add_image(doc, src, line):
+    parsed = image_reference(line)
+    if not parsed:
         return False
-    alt, relative_path = match.groups()
-    assets = (src.parent / "assets").resolve()
-    path = (src.parent / relative_path).resolve()
-    if not path.is_relative_to(assets):
-        raise ValueError(f"Diagram must be inside this report's assets/: {relative_path}")
-    if path.suffix.lower() not in (".png", ".jpg", ".jpeg"):
-        raise ValueError(f"Diagram must be PNG or JPEG: {relative_path}")
-    if not path.is_file():
-        raise FileNotFoundError(f"Missing image referenced by {src}: {relative_path}")
-    image = Image.from_file(str(path))
+    alt, relative_path = parsed
+    try:
+        uri = urlsplit(relative_path)
+        address = unquote(uri.path)
+        if uri.scheme or uri.netloc or uri.query or uri.fragment or not address.startswith("assets/"):
+            raise ValueError("仅支持当前专题 assets/ 下的本地图片，不下载外链")
+        assets = (src.parent / "assets").resolve()
+        path = (src.parent / address).resolve()
+        if not assets.is_relative_to(src.parent.resolve()) or not path.is_relative_to(assets):
+            raise ValueError("图片不在当前专题的 assets/ 目录")
+        if not path.is_file():
+            raise FileNotFoundError("找不到图片")
+        stream = image_bytes(path)
+        image = Image.from_file(stream)
+        stream.seek(0)
+    except Exception as error:
+        raise ValueError(f"无法插入图片 {relative_path}：{error}") from error
     section = doc.sections[-1]
     available_width = section.page_width - section.left_margin - section.right_margin
     available_height = section.page_height - section.top_margin - section.bottom_margin - Cm(2)
     scale = min(available_width / image.width, available_height / image.height, 1)
     paragraph = doc.add_paragraph()
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    shape = paragraph.add_run().add_picture(str(path), width=int(image.width * scale), height=int(image.height * scale))
+    shape = paragraph.add_run().add_picture(stream, width=int(image.width * scale), height=int(image.height * scale))
     shape._inline.docPr.set("descr", alt)
     return True
 

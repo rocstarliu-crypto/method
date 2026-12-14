@@ -6,9 +6,10 @@ import os
 import subprocess
 import tempfile
 from pathlib import Path
+from urllib.parse import unquote
 from zipfile import ZipFile
 from docx import Document
-from md_to_docx import build
+from md_to_docx import build, image_reference
 from patch_docx_text import patch_plain
 
 LEDGER = Path(".github/method-docx-generated.json")
@@ -36,15 +37,23 @@ def candidates(before, after, requested):
     raw = subprocess.check_output(["git",*cmd])
     changed = {Path(os.fsdecode(n)) for n in raw.split(b"\0") if n}
     sources = {p for n in changed if (p := report(str(n)))}
-    asset_topics = {x.parent.parent for x in changed if x.parent.name == "assets"
-                    and x.suffix.lower() in (".png", ".jpg", ".jpeg")}
-    for topic in asset_topics:
+    changed_assets = {}
+    for asset in changed:
+        if "assets" in asset.parts[1:-1]:
+            i = asset.parts.index("assets", 1)
+            topic = Path(*asset.parts[:i])
+            changed_assets.setdefault(topic, set()).add(asset.relative_to(topic).as_posix())
+    for topic, names in changed_assets.items():
         for src in topic.glob("*.md"):
-            if report(str(src)) and any(
-                ("assets/" + asset.name) in src.read_text(encoding="utf-8") for asset in changed
-                if asset.parent == topic / "assets"
-            ):
-                sources.add(src)
+            if not report(str(src)):
+                continue
+            fenced = False
+            for line in src.read_text(encoding="utf-8").splitlines():
+                if line.strip().startswith(chr(96)*3):
+                    fenced = not fenced
+                elif not fenced and (ref := image_reference(line)) and unquote(ref[1]) in names:
+                    sources.add(src)
+                    break
     return sorted(sources)
 
 def sha(data):
@@ -61,7 +70,7 @@ def validate(src, out):
         line = line.strip()
         if line.startswith(chr(96)*3):
             fenced = not fenced
-        elif not fenced and line.startswith("![") and "](" in line and line.endswith(")"):
+        elif not fenced and image_reference(line):
             images += 1
     if len(doc.inline_shapes)!=images or not any(p.text.strip() for p in doc.paragraphs):
         raise ValueError(f"Word 正文或嵌入图片不符：{src}")
